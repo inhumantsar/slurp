@@ -54,11 +54,30 @@ const extractCharset = (headers: Record<string, string>, buffer: ArrayBuffer): s
 
 export const parseHtml = (html: string): Document => new DOMParser().parseFromString(html, 'text/html');
 
+// Some servers reject or drop requests carrying a non-browser user agent, such as the Android default
+// "Dalvik/2.1.0 ..." sent by Obsidian mobile. Requests are made as before first; only a failed request is
+// retried once with a browser user agent. If the retry also fails, the original error is surfaced.
+export const BROWSER_USER_AGENT =
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+
+const requestPage = async (url: string) => {
+    try {
+        return await requestUrl(url);
+    } catch (err) {
+        logger().warn("Request failed, retrying with a browser user agent", { url, err: (err as Error)?.message });
+        try {
+            return await requestUrl({ url, headers: { "User-Agent": BROWSER_USER_AGENT } });
+        } catch {
+            throw err;
+        }
+    }
+};
+
 export const fetchHtml = async (url: string) => {
     const msnArticle = getMsnArticleRef(url);
     if (msnArticle) return fetchMsnHtml(msnArticle);
 
-    const response = await requestUrl(url);
+    const response = await requestPage(url);
     const charset = extractCharset(response.headers, response.arrayBuffer);
     const html = decodeHtml(response.arrayBuffer, charset);
 
