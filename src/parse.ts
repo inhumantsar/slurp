@@ -3,6 +3,7 @@ import { htmlToMarkdown, requestUrl, sanitizeHTMLToDom } from "obsidian";
 import { logger } from "./lib/logger";
 import type { StringCase } from "./lib/string-case";
 import { cleanTag, isEmpty } from "./lib/util";
+import { fetchXHtml, getXStatusRef } from "./lib/x";
 import type { FormatterArgs, IArticle, IArticleMetadata, IArticleTags, TFrontMatterProps } from "./types";
 
 export const fixRelativeLinks = (html: string, articleUrl: string) => {
@@ -54,6 +55,9 @@ const extractCharset = (headers: Record<string, string>, buffer: ArrayBuffer): s
 export const parseHtml = (html: string): Document => new DOMParser().parseFromString(html, 'text/html');
 
 export const fetchHtml = async (url: string) => {
+    const xStatus = getXStatusRef(url);
+    if (xStatus) return fetchXHtml(xStatus);
+
     const response = await requestUrl(url);
     const charset = extractCharset(response.headers, response.arrayBuffer);
     const html = decodeHtml(response.arrayBuffer, charset);
